@@ -332,6 +332,13 @@ button.danger:hover {
   padding: 2rem 1.5rem 4rem;
 }
 
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .history-message {
   border: 2px solid #1a5c1a;
   border-radius: 10px;
