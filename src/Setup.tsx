@@ -26,7 +26,7 @@ export default function Setup({
   onCalibrate,
   onHistory,
 }: Props) {
-  const [eye, setEye] = useState<Eye>('right')
+  const [eye, setEye] = useState<Eye>('both')
   const calibrated = calibration !== null && isCalibrationCurrent(calibration)
 
   return (
@@ -47,7 +47,7 @@ export default function Setup({
       </figure>
 
       <div className="eye-select">
-        {(['right', 'left', 'both'] as Eye[]).map((e) => (
+        {(['both', 'right', 'left'] as Eye[]).map((e) => (
           <label key={e}>
             <input
               type="radio"
