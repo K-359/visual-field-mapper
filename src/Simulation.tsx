@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import type { Eye, PointResult, Stimulus } from './types'
 import { EYE_LABEL, pxPerDeg } from './types'
@@ -37,8 +37,8 @@ type Scene = 'code' | 'document'
 type Source = 'fixed' | 'measured'
 
 const SOURCE_LABEL: Record<Source, string> = {
-  fixed: '固定のぼかし',
-  measured: '測定結果',
+  fixed: '固定',
+  measured: '測定',
 }
 const DEFAULT_SOURCE: Source = 'fixed'
 
@@ -51,8 +51,8 @@ const RANGE_MAX_DEG = 40
 const DEFAULT_RANGE_DEG = 25
 
 const SCENE_LABEL: Record<Scene, string> = {
-  code: 'コードエディタ風',
-  document: '文書作成ソフト風',
+  code: 'コード',
+  document: '文書',
 }
 
 /**
@@ -113,6 +113,10 @@ export default function Simulation({
   const [acuity, setAcuity] = useState(DEFAULT_ACUITY)
   const [intensityPercent, setIntensityPercent] = useState(100)
   const [enabled, setEnabled] = useState(true)
+  /** 設定の帯を隠して、体験の画面だけを出しているか */
+  const [toolbarHidden, setToolbarHidden] = useState(false)
+  /** 最後にカーソルがあった位置（画面上の座標）。画面の外なら null */
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
   const lensRef = useRef<HTMLDivElement>(null)
   const cursorRef = useRef<SVGSVGElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -168,10 +172,12 @@ export default function Simulation({
   const cursorHeightPx = (CURSOR_BASE_HEIGHT_PX * zoomPercent) / 100
 
   // カーソルも同じく、再描画せずに位置だけを書き換える
-  const moveLens = (event: PointerEvent<HTMLDivElement>) => {
-    const stage = event.currentTarget.getBoundingClientRect()
-    const pointerX = event.clientX - stage.left
-    const pointerY = event.clientY - stage.top
+  const placeLensAt = (clientX: number, clientY: number) => {
+    const stageElement = stageRef.current
+    if (stageElement === null) return
+    const stage = stageElement.getBoundingClientRect()
+    const pointerX = clientX - stage.left
+    const pointerY = clientY - stage.top
     const cursor = cursorRef.current
     if (cursor !== null) {
       // I 字の中心が実際のカーソルの位置に来るようにずらす
@@ -186,25 +192,74 @@ export default function Simulation({
     lens.style.visibility = 'visible'
   }
 
+  const moveLens = (event: PointerEvent<HTMLDivElement>) => {
+    lastPointerRef.current = { x: event.clientX, y: event.clientY }
+    placeLensAt(event.clientX, event.clientY)
+  }
+
   const hideLens = () => {
+    lastPointerRef.current = null
     if (lensRef.current !== null) lensRef.current.style.visibility = 'hidden'
     if (cursorRef.current !== null) cursorRef.current.style.visibility = 'hidden'
   }
 
+  // 設定を隠す・出すと画面の上端がずれるため、カーソルを動かさなくても
+  // 最後のカーソルの位置にぼかしとカーソルを置き直す
+  useLayoutEffect(() => {
+    const pointer = lastPointerRef.current
+    if (pointer !== null) placeLensAt(pointer.x, pointer.y)
+    // placeLensAt は描画ごとに作り直されるが、置き直すのは切り替えたときだけでよい
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolbarHidden])
+
+  // スペースキーで設定を隠し、体験の画面だけにする。もう一度押すと戻す。
+  // ボタンや選択肢にフォーカスがあっても、スペースキーはこの切り替えに使う
+  // （ボタンは Enter キーでも押せる）
+  useEffect(() => {
+    const isSpace = (event: KeyboardEvent) =>
+      event.key === ' ' && !event.ctrlKey && !event.metaKey && !event.altKey
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setToolbarHidden(false)
+        return
+      }
+      if (!isSpace(event)) return
+      event.preventDefault()
+      if (event.repeat) return
+      setToolbarHidden((hidden) => !hidden)
+    }
+    // ボタンはスペースキーを離したときに押されるため、それも止める
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (isSpace(event)) event.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    window.addEventListener('keyup', onKeyUp, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+      window.removeEventListener('keyup', onKeyUp, true)
+    }
+  }, [])
+
+  // 隠したボタンにフォーカスが残らないよう外す
+  useEffect(() => {
+    if (toolbarHidden && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur()
+    }
+  }, [toolbarHidden])
+
 
   return (
     <div className="simulation">
-      <div className="simulation-toolbar">
-        <div className="simulation-title">
-          <strong>見え方の体験</strong>
-          {isMeasured ? `（${EYE_LABEL[eye]}の測定結果）` : '（固定のぼかし）'}
-        </div>
+      <div className="simulation-toolbar" hidden={toolbarHidden}>
+        <button onClick={onBack}>もどる</button>
         <label>
-          ぼかしのもと
+          ぼかし
           <select value={source} onChange={(e) => setSource(e.target.value as Source)}>
             {(Object.keys(SOURCE_LABEL) as Source[]).map((key) => (
               <option key={key} value={key}>
-                {SOURCE_LABEL[key]}
+                {key === 'measured'
+                  ? `${EYE_LABEL[eye]}の${SOURCE_LABEL[key]}`
+                  : SOURCE_LABEL[key]}
               </option>
             ))}
           </select>
@@ -220,7 +275,7 @@ export default function Simulation({
           </select>
         </label>
         <label>
-          画面までの距離
+          距離
           <select
             value={distanceCm}
             onChange={(e) => setDistanceCm(Number(e.target.value))}
@@ -233,7 +288,7 @@ export default function Simulation({
           </select>
         </label>
         <label>
-          文字の拡大
+          拡大
           <select
             value={zoomPercent}
             onChange={(e) => setZoomPercent(Number(e.target.value))}
@@ -274,7 +329,7 @@ export default function Simulation({
         ) : (
           <>
             <label>
-              中心のぼかし
+              中心
               <span className="simulation-intensity">{centerBlurDeg.toFixed(1)}°</span>
               <input
                 type="range"
@@ -286,7 +341,7 @@ export default function Simulation({
               />
             </label>
             <label>
-              ぼける半径
+              範囲
               <span className="simulation-intensity">{rangeDeg}°</span>
               <input
                 type="range"
@@ -306,14 +361,10 @@ export default function Simulation({
         >
           効果 {enabled ? 'ON' : 'OFF'}
         </button>
-        <button onClick={onBack}>もどる</button>
-        <p className="simulation-hint">
-          選んだ距離から、大きなカーソル（I 字の形）を見続けたまま画面を読んでみてください。
-          {isMeasured
-            ? stimulus === 'landolt' && 'ぼかしは各地点で測った視力から計算しています。'
-            : 'カーソルの位置が最も強くぼけ、離れるほど薄れます（測定結果は使いません）。'}
-          {!isCalibrated && '（画面の大きさが未調整のため、範囲の大きさは目安です）'}
-        </p>
+        <button aria-keyshortcuts="Space" onClick={() => setToolbarHidden(true)}>
+          隠す<kbd>Space</kbd>
+        </button>
+        {!isCalibrated && <span className="simulation-note">大きさは目安</span>}
       </div>
 
       <div

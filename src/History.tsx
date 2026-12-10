@@ -125,7 +125,11 @@ export default function History({ onView, onSimulate, onBack }: Props) {
 
   return (
     <div className="history">
-      <h1>測定履歴</h1>
+      {/* 履歴が多いと下のボタンまで遠いため、上にも「もどる」を置く */}
+      <div className="history-header">
+        <h1>測定履歴</h1>
+        <button onClick={onBack}>もどる</button>
+      </div>
       <p className="lead">
         履歴はこの端末のブラウザ内に保存されています。
         「すべて書き出す」でファイルに保存しておくと、
