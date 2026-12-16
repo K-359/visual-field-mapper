@@ -482,3 +482,19 @@ export function buildReport(
     raw: buildRawData(steps, recorded, info),
   }
 }
+
+// ---- 測定中の見張りに使う ----
+
+/**
+ * 中心を見続けている間のコマ（時刻の順）から、左右・上下それぞれのばらつき
+ * （1 コマの値と基準とのずれの標準偏差）を求める。count は計算に使えたコマの数
+ */
+export function estimateNoise(records: Recorded[]): { x: number; y: number; count: number } {
+  const deviations = computeDeviations(excludeBlinks(records).valid)
+  if (deviations.length < 2) return { x: 0, y: 0, count: deviations.length }
+  return {
+    x: standardDeviation(deviations.map((d) => d.record.sample.iris.x - d.baseline.x)),
+    y: standardDeviation(deviations.map((d) => d.record.sample.iris.y - d.baseline.y)),
+    count: deviations.length,
+  }
+}

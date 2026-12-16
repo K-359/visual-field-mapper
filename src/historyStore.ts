@@ -133,7 +133,8 @@ function isValidResult(value: unknown): value is MeasurementResult {
       isFiniteNumber(r.radiusDeg) &&
       isOptionalNumber(r.sampleCount) &&
       isOptionalNumber(r.maxRadiusDeg) &&
-      isOptionalNumber(r.wrongCount)
+      isOptionalNumber(r.wrongCount) &&
+      isOptionalNumber(r.glanceCount)
     )
   }
   return (
@@ -161,6 +162,10 @@ function isValidRecord(value: unknown): value is HistoryRecord {
     (settings.stimulus === undefined ||
       (typeof settings.stimulus === 'string' &&
         Object.hasOwn(STIMULUS_LABEL, settings.stimulus))) &&
+    (settings.gazeMonitoring === undefined ||
+      settings.gazeMonitoring === 'on' ||
+      settings.gazeMonitoring === 'off' ||
+      settings.gazeMonitoring === 'unavailable') &&
     value.results.length > 0 &&
     value.results.every(isValidResult)
   )

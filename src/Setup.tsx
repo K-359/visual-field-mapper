@@ -13,7 +13,8 @@ import { formatSavedAt } from './historyStore'
 
 interface Props {
   calibration: Calibration | null
-  onStart: (eye: Eye) => void
+  /** monitorGaze: Web カメラでよそ見を見張るか */
+  onStart: (eye: Eye, monitorGaze: boolean) => void
   onDemo: (eye: Eye) => void
   onCalibrate: () => void
   onHistory: () => void
@@ -30,6 +31,7 @@ export default function Setup({
   onGazeCheck,
 }: Props) {
   const [eye, setEye] = useState<Eye>('both')
+  const [monitorGaze, setMonitorGaze] = useState(true)
   const calibrated = calibration !== null && isCalibrationCurrent(calibration)
 
   return (
@@ -63,6 +65,21 @@ export default function Setup({
         ))}
       </div>
 
+      <label className="gaze-option">
+        <input
+          type="checkbox"
+          checked={monitorGaze}
+          onChange={(e) => setMonitorGaze(e.target.checked)}
+        />
+        <span>
+          カメラでよそ見を見張る（試作）
+          <small>
+            測定中に赤い丸から目が動いたら、その回は無効にして、あとで測り直します。
+            映像はこの端末の中だけで使い、外へは送りません。
+          </small>
+        </span>
+      </label>
+
       <div className={`calibration-status${calibrated ? '' : ' needed'}`}>
         <p>
           {calibrated
@@ -77,7 +94,7 @@ export default function Setup({
       </div>
 
       <div className="button-row">
-        <button className="primary" onClick={() => onStart(eye)}>
+        <button className="primary" onClick={() => onStart(eye, monitorGaze)}>
           測定をはじめる
         </button>
         <button onClick={() => onDemo(eye)}>結果のサンプル</button>

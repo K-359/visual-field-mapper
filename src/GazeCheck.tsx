@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import type { EyeSample, Vec2 } from './gazeTracker'
-import { createFaceLandmarker, extractEyeSample, eyeLandmarkPoints } from './gazeTracker'
+import {
+  cameraErrorMessage,
+  createFaceLandmarker,
+  extractEyeSample,
+  eyeLandmarkPoints,
+  openCamera,
+} from './gazeTracker'
 import { VIEWING_DISTANCE_CM, pxPerDeg } from './types'
 import { FIXATION_DOT_RADIUS_DEG, fixationTopPx } from './measurementPlan'
 import type { Axis, Phase, Recorded, Report, Step } from './gazeCheckAnalysis'
@@ -42,12 +48,6 @@ interface Props {
 
 /** 「いまの位置を基準にする」に必要なコマ数 */
 const MIN_BASELINE_SAMPLES = 5
-
-/**
- * カメラに求める映像の大きさ。目が小さく映ると虹彩の動きが数 px しかなく
- * 精度が落ちる（1280×720 を求めたとき、目の横幅は約 50px だった）ため、大きめにする
- */
-const VIDEO_IDEAL = { width: 1920, height: 1080 }
 
 /** 目印（黒い丸）の半径（視角、度） */
 const TARGET_RADIUS_DEG = 1
@@ -92,20 +92,6 @@ function shuffled<T>(items: readonly T[]): T[] {
     ;[result[i], result[j]] = [result[j], result[i]]
   }
   return result
-}
-
-function cameraErrorMessage(error: unknown): string {
-  const name = error instanceof DOMException ? error.name : ''
-  if (name === 'NotAllowedError') {
-    return 'カメラの使用が許可されませんでした。アドレスバーの左のボタンからカメラを許可して、読み込み直してください。'
-  }
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    return 'カメラが見つかりませんでした。'
-  }
-  if (name === 'NotReadableError') {
-    return 'カメラをほかのアプリが使っているため、使えませんでした。'
-  }
-  return 'カメラを使えませんでした。'
 }
 
 export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
@@ -161,14 +147,7 @@ export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
 
     const start = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'user',
-            width: { ideal: VIDEO_IDEAL.width },
-            height: { ideal: VIDEO_IDEAL.height },
-          },
-          audio: false,
-        })
+        stream = await openCamera()
       } catch (error) {
         if (!cancelled) setStatus({ kind: 'error', message: cameraErrorMessage(error) })
         return

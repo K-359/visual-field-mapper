@@ -257,6 +257,10 @@ function PointResultView({
   const wrongTotal = results.some((result) => result.wrongCount !== undefined)
     ? results.reduce((sum, result) => sum + (result.wrongCount ?? 0), 0)
     : null
+  // よそ見（または顔がカメラに映らない）で測り直した回数の合計。見張らなかった測定では null
+  const glanceTotal = results.some((result) => result.glanceCount !== undefined)
+    ? results.reduce((sum, result) => sum + (result.glanceCount ?? 0), 0)
+    : null
 
   return (
     <div className="result point-result">
@@ -432,7 +436,11 @@ function PointResultView({
           {sampleCount !== undefined ? `（各${sampleCount}回）` : ''} ／ 最小{' '}
           {min.toFixed(2)}° ／ 最大 {max.toFixed(2)}°
           {wrongTotal !== null && ` ／ 違う向きの答え 合計${wrongTotal}回`}
+          {glanceTotal !== null && ` ／ よそ見で測り直し 合計${glanceTotal}回`}
         </p>
+        {settings.gazeMonitoring === 'unavailable' && (
+          <p>カメラが使えなかったため、よそ見の見張りなしで測定しました。</p>
+        )}
       </div>
 
       <p className="warn">

@@ -52,26 +52,30 @@ export default function App() {
   const [calibration, setCalibration] = useState(loadCalibration)
   // 画面の大きさを合わせた後に測定する眼。設定画面から合わせるだけのときは null
   const [pendingEye, setPendingEye] = useState<Eye | null>(null)
+  // 画面の大きさを合わせた後の測定で、よそ見を見張るか
+  const [pendingMonitorGaze, setPendingMonitorGaze] = useState(true)
 
   // 体験では、測定したときではなく今の画面の大きさを使う
   const calibrationIsCurrent =
     calibration !== null && isCalibrationCurrent(calibration)
 
-  const settingsFor = (eye: Eye, pxPerMm: number): Settings => ({
+  const settingsFor = (eye: Eye, pxPerMm: number, monitorGaze = false): Settings => ({
     distanceCm: VIEWING_DISTANCE_CM,
     pxPerMm,
     eye,
     stimulus: 'landolt',
+    gazeMonitoring: monitorGaze ? 'on' : 'off',
   })
 
   /** 今の画面に合った校正値で測定を始める。合っていなければ先に画面の大きさを合わせる */
-  const startTest = (eye: Eye) => {
+  const startTest = (eye: Eye, monitorGaze: boolean) => {
     if (calibration === null || !isCalibrationCurrent(calibration)) {
       setPendingEye(eye)
+      setPendingMonitorGaze(monitorGaze)
       setPhase('calibrate')
       return
     }
-    setSettings(settingsFor(eye, calibration.pxPerMm))
+    setSettings(settingsFor(eye, calibration.pxPerMm, monitorGaze))
     setPhase('test')
   }
 
@@ -113,7 +117,7 @@ export default function App() {
             if (pendingEye === null) {
               setPhase('setup')
             } else {
-              setSettings(settingsFor(pendingEye, pxPerMm))
+              setSettings(settingsFor(pendingEye, pxPerMm, pendingMonitorGaze))
               setPendingEye(null)
               setPhase('test')
             }
@@ -127,8 +131,11 @@ export default function App() {
       {phase === 'test' && settings && (
         <Test
           settings={settings}
-          onFinish={(r) => {
-            const record = addRecord(settings, r)
+          onFinish={(r, gazeMonitoring) => {
+            // 見張ろうとしてカメラが使えなかったときなど、実際の結果を記録に残す
+            const finished = { ...settings, gazeMonitoring }
+            setSettings(finished)
+            const record = addRecord(finished, r)
             setResults(r)
             setSavedAt(record.savedAt)
             setPhase('result')
@@ -141,7 +148,7 @@ export default function App() {
           settings={settings}
           results={results}
           savedAt={savedAt}
-          onRetry={() => startTest(settings.eye)}
+          onRetry={() => startTest(settings.eye, settings.gazeMonitoring !== 'off')}
           onReset={() => setPhase('setup')}
           onHistory={() => setPhase('history')}
         />
