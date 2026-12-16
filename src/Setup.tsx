@@ -17,6 +17,8 @@ interface Props {
   onDemo: (eye: Eye) => void
   onCalibrate: () => void
   onHistory: () => void
+  /** 目の動きの確認（試作）を開く */
+  onGazeCheck: () => void
 }
 
 export default function Setup({
@@ -25,6 +27,7 @@ export default function Setup({
   onDemo,
   onCalibrate,
   onHistory,
+  onGazeCheck,
 }: Props) {
   const [eye, setEye] = useState<Eye>('both')
   const calibrated = calibration !== null && isCalibrationCurrent(calibration)
@@ -33,7 +36,7 @@ export default function Setup({
     <div className="setup">
       <h1>視野マッパー</h1>
       <p className="lead">
-        画面から約20cmの距離で中央の赤い丸を見続けてください。
+        画面から約20cmの距離で中心の赤い丸を見続けてください。
         決められた{MEASUREMENT_LOCATIONS.length}箇所に、だんだん大きくなる黒い輪
         （ランドルト環）が出ます。輪の切れ目の向きが分かったら、その向きの矢印キー
         （↑ ↓ ← →）を押します（各{REPETITIONS_PER_LOCATION}回、全{TOTAL_TRIAL_COUNT}回）。
@@ -79,6 +82,7 @@ export default function Setup({
         </button>
         <button onClick={() => onDemo(eye)}>結果のサンプル</button>
         <button onClick={onHistory}>測定履歴</button>
+        <button onClick={onGazeCheck}>目の動きの確認（試作）</button>
       </div>
 
       <p className="note">

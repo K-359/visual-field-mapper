@@ -7,8 +7,11 @@ import {
   MAX_STIMULUS_RADIUS_DEG,
   MEASUREMENT_LOCATIONS,
   REPETITIONS_PER_LOCATION,
+  BOTTOM_RESERVED_PX,
   REQUIRED_EXTENT_DEG,
+  TOP_MARGIN_PX,
   TOTAL_TRIAL_COUNT,
+  fixationTopPx,
 } from './measurementPlan'
 import type { MeasurementLocation } from './measurementPlan'
 import LandoltRing from './LandoltRing'
@@ -41,16 +44,18 @@ interface TrialResult extends PointResult {
 
 const GROWTH_DEG_PER_SECOND = 0.15
 const EDGE_MARGIN_PX = 20
-const HUD_RESERVED_PX = 100
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
-/** 最外周の環が最大まで広がっても欠けずに収まる、最小の画面サイズ（px） */
+/**
+ * 最外周の環が最大まで広がっても欠けずに収まる、最小の画面サイズ（px）。
+ * 固視点はできるだけ上に置く（fixationTopPx）ため、縦は上の余白と下の表示欄のぶんだけ要る
+ */
 function requiredViewport(ppd: number): Viewport {
   const extentPx = Math.ceil(REQUIRED_EXTENT_DEG * ppd)
   return {
     w: (extentPx + EDGE_MARGIN_PX) * 2,
-    h: (extentPx + Math.max(EDGE_MARGIN_PX, HUD_RESERVED_PX)) * 2,
+    h: TOP_MARGIN_PX + extentPx * 2 + BOTTOM_RESERVED_PX,
   }
 }
 
@@ -71,7 +76,7 @@ function resolvePoint(
   return {
     locationId: location.id,
     x: viewport.w / 2 + xDeg * ppd,
-    y: viewport.h / 2 - yDeg * ppd,
+    y: fixationTopPx(viewport.h, ppd) - yDeg * ppd,
     xDeg,
     yDeg,
   }
@@ -147,9 +152,11 @@ export default function Test({ settings, onFinish, onCancel }: Props) {
   useEffect(() => {
     let frameId = 0
     const animate = (now: number) => {
+      // requestAnimationFrame の時刻はそのコマの始まりの時刻で、地点を切り替えたときに
+      // performance.now() で取り直した開始時刻より前になることがあるため、0 未満にしない
       const nextRadius = Math.min(
         MAX_STIMULUS_RADIUS_DEG,
-        ((now - startTimeRef.current) / 1000) * GROWTH_DEG_PER_SECOND,
+        Math.max(0, ((now - startTimeRef.current) / 1000) * GROWTH_DEG_PER_SECOND),
       )
       radiusRef.current = nextRadius
       setRadiusDeg(nextRadius)
@@ -223,7 +230,11 @@ export default function Test({ settings, onFinish, onCancel }: Props) {
     <div className="test-screen">
       <div
         className="fixation-dot"
-        style={{ width: fixationDiameterPx, height: fixationDiameterPx }}
+        style={{
+          width: fixationDiameterPx,
+          height: fixationDiameterPx,
+          top: fixationTopPx(viewport.h, ppd),
+        }}
         role="img"
         aria-label="中心の赤い丸（ここを見続ける）"
       />
