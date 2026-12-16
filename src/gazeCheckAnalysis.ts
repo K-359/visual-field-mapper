@@ -74,11 +74,6 @@ export const BASELINE_GAP_MS = 500
 /** 試すしきい値。中心を見ているときの 1 コマごとのばらつきの何倍か */
 export const THRESHOLDS_SIGMA = [2, 3, 4, 5, 6]
 /**
- * 測定に組み込むときに使う予定のしきい値。2 回目の試行で、まばたきの前後を除くと
- * 30 秒間の誤検出が 0 回のまま、左右・上下とも 5° 以上を全部見分けられた値
- */
-export const PLANNED_SIGMA = 4
-/**
  * まばたきやコマの抜けの前後で、判定に使わない時間（ミリ秒）。まばたきの前のコマも
  * 外すため、実際の測定では判定をこの時間だけ遅らせることになる
  */
@@ -480,5 +475,21 @@ export function buildReport(
     video: info.video,
     skipped,
     raw: buildRawData(steps, recorded, info),
+  }
+}
+
+// ---- 測定中の見張りに使う ----
+
+/**
+ * 中心を見続けている間のコマ（時刻の順）から、左右・上下それぞれのばらつき
+ * （1 コマの値と基準とのずれの標準偏差）を求める。count は計算に使えたコマの数
+ */
+export function estimateNoise(records: Recorded[]): { x: number; y: number; count: number } {
+  const deviations = computeDeviations(excludeBlinks(records).valid)
+  if (deviations.length < 2) return { x: 0, y: 0, count: deviations.length }
+  return {
+    x: standardDeviation(deviations.map((d) => d.record.sample.iris.x - d.baseline.x)),
+    y: standardDeviation(deviations.map((d) => d.record.sample.iris.y - d.baseline.y)),
+    count: deviations.length,
   }
 }

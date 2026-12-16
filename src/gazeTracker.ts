@@ -56,6 +56,39 @@ const EYE_CORNERS = [
 const IRIS_CENTERS = [468, 473] as const
 
 
+/**
+ * カメラに求める映像の大きさ。目が小さく映ると虹彩の動きが数 px しかなく
+ * 精度が落ちる（1280×720 を求めたとき、目の横幅は約 50px だった）ため、大きめにする
+ */
+export const VIDEO_IDEAL = { width: 1920, height: 1080 }
+
+/** 前面のカメラを開く */
+export function openCamera(): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({
+    video: {
+      facingMode: 'user',
+      width: { ideal: VIDEO_IDEAL.width },
+      height: { ideal: VIDEO_IDEAL.height },
+    },
+    audio: false,
+  })
+}
+
+/** カメラを開けなかったときに出す説明 */
+export function cameraErrorMessage(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'NotAllowedError') {
+    return 'カメラの使用が許可されませんでした。アドレスバーの左のボタンからカメラを許可して、読み込み直してください。'
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return 'カメラが見つかりませんでした。'
+  }
+  if (name === 'NotReadableError') {
+    return 'カメラをほかのアプリが使っているため、使えませんでした。'
+  }
+  return 'カメラを使えませんでした。'
+}
+
 export async function createFaceLandmarker(): Promise<FaceLandmarker> {
   const fileset: WasmFileset = { wasmLoaderPath, wasmBinaryPath }
   const options = (delegate: 'GPU' | 'CPU') => ({

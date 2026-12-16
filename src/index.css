@@ -142,6 +142,39 @@ button.primary:hover {
   accent-color: #1a4fc4;
 }
 
+/* 設定画面の、よそ見の見張りを使うかの選択 */
+.gaze-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  margin: 1.2rem 0;
+  padding: 0.7em 1em;
+  border: 2px solid #767676;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.gaze-option:has(input:checked) {
+  border-color: #1a4fc4;
+  background: #e9f0ff;
+}
+
+.gaze-option input[type='checkbox'] {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  margin-top: 0.25em;
+  accent-color: #1a4fc4;
+}
+
+.gaze-option small {
+  display: block;
+  font-size: 1rem;
+  font-weight: normal;
+  color: #333;
+}
+
 /* 設定画面の、画面の大きさを合わせたかどうかの表示 */
 .calibration-status {
   display: flex;
@@ -910,8 +943,37 @@ button.danger:hover {
   margin: 1.6rem 0 0.4rem;
 }
 
-/* 測定に組み込むときに使う予定のしきい値の行 */
-.gaze-report tr.planned td {
+/* 測定中の案内（見張りの準備やよそ見の警告）。赤い丸のすぐ下に出す */
+.test-message {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90vw, 34em);
+  padding: 0.8em 1.2em;
+  border: 3px solid #1a1a1a;
+  border-radius: 10px;
+  background: #fff;
+  color: #111;
+  font-size: 1.1rem;
+  text-align: center;
+  z-index: 4;
+}
+
+.test-message p {
+  margin: 0 0 0.4em;
+}
+
+.test-message.warning {
+  border-color: #a01818;
   font-weight: bold;
-  background: #eef3ff;
+  font-size: 1.3rem;
+}
+
+/* 見張りに使う映像。画面には出さないが、処理を続けるため display: none にはしない */
+.test-camera {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }

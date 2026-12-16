@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FaceLandmarker } from '@mediapipe/tasks-vision'
 import type { EyeSample, Vec2 } from './gazeTracker'
-import { createFaceLandmarker, extractEyeSample, eyeLandmarkPoints } from './gazeTracker'
+import {
+  cameraErrorMessage,
+  createFaceLandmarker,
+  extractEyeSample,
+  eyeLandmarkPoints,
+  openCamera,
+} from './gazeTracker'
 import { VIEWING_DISTANCE_CM, pxPerDeg } from './types'
 import { FIXATION_DOT_RADIUS_DEG, fixationTopPx } from './measurementPlan'
 import type { Axis, Phase, Recorded, Report, Step } from './gazeCheckAnalysis'
@@ -14,7 +20,6 @@ import {
   ECCENTRICITIES,
   BLINK_PAD_MS,
   HOLD_MS,
-  PLANNED_SIGMA,
   REPETITIONS,
   SMOOTH_MS,
   TARGET_MS,
@@ -24,6 +29,8 @@ import {
   stepLabel,
 } from './gazeCheckAnalysis'
 import { downloadJson } from './download'
+import type { DetectorEvaluation } from './gazeDetectorReplay'
+import { evaluateDetector } from './gazeDetectorReplay'
 
 /**
  * 目の動きの確認（試作）。Web カメラで、中心を見ているときと、
@@ -42,12 +49,6 @@ interface Props {
 
 /** 「いまの位置を基準にする」に必要なコマ数 */
 const MIN_BASELINE_SAMPLES = 5
-
-/**
- * カメラに求める映像の大きさ。目が小さく映ると虹彩の動きが数 px しかなく
- * 精度が落ちる（1280×720 を求めたとき、目の横幅は約 50px だった）ため、大きめにする
- */
-const VIDEO_IDEAL = { width: 1920, height: 1080 }
 
 /** 目印（黒い丸）の半径（視角、度） */
 const TARGET_RADIUS_DEG = 1
@@ -76,7 +77,7 @@ type Run =
       stepIndex: number
       phase: Phase
     }
-  | { kind: 'done'; report: Report }
+  | { kind: 'done'; report: Report; evaluation: DetectorEvaluation }
 
 interface Live {
   sample: EyeSample | null
@@ -92,20 +93,6 @@ function shuffled<T>(items: readonly T[]): T[] {
     ;[result[i], result[j]] = [result[j], result[i]]
   }
   return result
-}
-
-function cameraErrorMessage(error: unknown): string {
-  const name = error instanceof DOMException ? error.name : ''
-  if (name === 'NotAllowedError') {
-    return 'カメラの使用が許可されませんでした。アドレスバーの左のボタンからカメラを許可して、読み込み直してください。'
-  }
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-    return 'カメラが見つかりませんでした。'
-  }
-  if (name === 'NotReadableError') {
-    return 'カメラをほかのアプリが使っているため、使えませんでした。'
-  }
-  return 'カメラを使えませんでした。'
 }
 
 export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
@@ -161,14 +148,7 @@ export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
 
     const start = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'user',
-            width: { ideal: VIDEO_IDEAL.width },
-            height: { ideal: VIDEO_IDEAL.height },
-          },
-          audio: false,
-        })
+        stream = await openCamera()
       } catch (error) {
         if (!cancelled) setStatus({ kind: 'error', message: cameraErrorMessage(error) })
         return
@@ -279,6 +259,7 @@ export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
         } else {
           setRun({
             kind: 'done',
+            evaluation: evaluateDetector(run.steps, recordedRef.current),
             report: buildReport(run.steps, run.skipped, recordedRef.current, {
               pxPerMm,
               isCalibrated,
@@ -459,6 +440,7 @@ export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
       {run.kind === 'done' && (
         <ReportView
           report={run.report}
+          evaluation={run.evaluation}
           onRetry={startRun}
           onClose={() => setRun({ kind: 'idle' })}
         />
@@ -469,10 +451,12 @@ export default function GazeCheck({ pxPerMm, isCalibrated, onBack }: Props) {
 
 function ReportView({
   report,
+  evaluation,
   onRetry,
   onClose,
 }: {
   report: Report
+  evaluation: DetectorEvaluation
   onRetry: () => void
   onClose: () => void
 }) {
@@ -491,13 +475,53 @@ function ReportView({
         {report.holdSeconds.toFixed(0)}秒 ・ まばたき {report.blinkEvents}回（前後{BLINK_PAD_MS / 1000}秒を除き、
         全体の{(report.excludedRatio * 100).toFixed(0)}%のコマを判定に使わず）
       </p>
+      <h3>測定と同じ判定での結果</h3>
+      {evaluation.ok ? (
+        <>
+          <p>
+            測定と同じく、はじめの10秒で目の位置を測ってから、1コマずつ判定しました。
+            中心を見ているのに「よそ見」とされた回数: 中心を見続けた{evaluation.holdSeconds.toFixed(0)}秒で
+            {evaluation.holdFalseAlarms}回、目印から中心に戻って落ち着いた後（計
+            {evaluation.centerSeconds.toFixed(0)}秒）で{evaluation.centerFalseAlarms}回。
+            {evaluation.medianLatencyMs !== null &&
+              `目印が出てから見つけるまで 約${(evaluation.medianLatencyMs / 1000).toFixed(1)}秒（中央値）。`}
+          </p>
+          <table className="gaze-summary">
+            <thead>
+              <tr>
+                <th>見分けられた数</th>
+                {ECCENTRICITIES.map((eccentricityDeg) => (
+                  <th key={eccentricityDeg}>{eccentricityDeg}°</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(['horizontal', 'vertical'] as Axis[]).map((axis) => (
+                <tr key={axis}>
+                  <td>{AXIS_LABEL[axis]}</td>
+                  {evaluation.hits
+                    .filter((hit) => hit.axis === axis)
+                    .map((hit) => (
+                      <td key={hit.eccentricityDeg}>
+                        {hit.count} / {hit.total}
+                      </td>
+                    ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : (
+        <p>目の位置を十分に取れなかったため、測定と同じ判定はできませんでした。</p>
+      )}
+
+      <h3>しきい値ごとの比較（以前の判定）</h3>
       <p>
         直近{SMOOTH_MS / 1000}秒の目の位置の平均が、基準（{BASELINE_GAP_MS / 1000}秒前までの
         {BASELINE_MS / 1000}秒間に中心を見ていた位置の平均）から、しきい値より離れたら「動いた」とします。
         左右と上下は、それぞれのばらつき（中心を見ているときの 1 コマごとのばらつき）の何倍かで別々に判定します。
         目印の数は、その向きの目印を見たときに「動いた」と分かった数です。右端は、はじめに中心を見続けていた間に
         「動いた」と出てしまった回数で、0 であるべきです。
-        「予定」の行が、測定に組み込むときに使う予定のしきい値です。
       </p>
 
       {(['horizontal', 'vertical'] as Axis[]).map((axis) => {
@@ -522,13 +546,8 @@ function ReportView({
               </thead>
               <tbody>
                 {axisReport.rows.map((row) => (
-                  <tr
-                    key={row.sigma}
-                    className={row.sigma === PLANNED_SIGMA ? 'planned' : undefined}
-                  >
-                    <td>
-                      {row.sigma}倍{row.sigma === PLANNED_SIGMA && '（予定）'}
-                    </td>
+                  <tr key={row.sigma}>
+                    <td>{row.sigma}倍</td>
                     {row.hits.map((hit) => (
                       <td key={hit.eccentricityDeg}>
                         {hit.count} / {hit.total}

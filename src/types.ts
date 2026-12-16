@@ -38,7 +38,15 @@ export interface Settings {
   eye: Eye
   /** 測定に使った刺激。ランドルト環にする前の記録では未設定（赤い円） */
   stimulus?: Stimulus
+  /**
+   * Web カメラでよそ見を見張ったか。'on' は見張った、'off' は使わなかった、
+   * 'unavailable' は使おうとしたがカメラ等が使えず見張らなかった。
+   * 見張りを入れる前の記録では未設定
+   */
+  gazeMonitoring?: GazeMonitoring
 }
+
+export type GazeMonitoring = 'on' | 'off' | 'unavailable'
 
 /** 記録の刺激。未設定の記録は、ランドルト環にする前の赤い円とみなす */
 export function stimulusOf(settings: Settings): Stimulus {
@@ -72,6 +80,11 @@ export interface PointResult {
   maxRadiusDeg?: number
   /** ランドルト環で、正しく答えるまでに違う向きを答えた回数。赤い円では未設定 */
   wrongCount?: number
+  /**
+   * よそ見（または顔がカメラに映らない）で、この地点の答えを無効にして測り直した回数。
+   * よそ見を見張らなかった測定では未設定
+   */
+  glanceCount?: number
 }
 
 /** 現行の点測定と、旧バージョンの方向測定の両方を読める結果型 */
