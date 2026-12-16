@@ -147,9 +147,11 @@ export default function Test({ settings, onFinish, onCancel }: Props) {
   useEffect(() => {
     let frameId = 0
     const animate = (now: number) => {
+      // requestAnimationFrame の時刻はそのコマの始まりの時刻で、地点を切り替えたときに
+      // performance.now() で取り直した開始時刻より前になることがあるため、0 未満にしない
       const nextRadius = Math.min(
         MAX_STIMULUS_RADIUS_DEG,
-        ((now - startTimeRef.current) / 1000) * GROWTH_DEG_PER_SECOND,
+        Math.max(0, ((now - startTimeRef.current) / 1000) * GROWTH_DEG_PER_SECOND),
       )
       radiusRef.current = nextRadius
       setRadiusDeg(nextRadius)
