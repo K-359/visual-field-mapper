@@ -44,6 +44,22 @@ export const REQUIRED_EXTENT_DEG =
   Math.max(...RINGS.map((ring) => ring.eccentricityDeg)) +
   MAX_STIMULUS_RADIUS_DEG
 
+/** 測定画面の上端と、最外周の環が最大まで広がったときの端との間の余白（px） */
+export const TOP_MARGIN_PX = 20
+/** 測定画面の下端に、回数や操作の表示のために空けておく高さ（px） */
+export const BOTTOM_RESERVED_PX = 100
+
+/**
+ * 固視点（赤い丸）の縦の位置（px、画面の上端から）。
+ * 目の動きを Web カメラで見張るとき、カメラ（画面の上）に近い所を見ているほど
+ * まぶたが虹彩にかからず見張りやすいため、最外周の環が最大まで広がっても
+ * 上端で欠けない範囲で、できるだけ上に置く。画面の高さが足りないときは中央
+ */
+export function fixationTopPx(viewportHeight: number, ppd: number): number {
+  const highest = TOP_MARGIN_PX + Math.ceil(REQUIRED_EXTENT_DEG * ppd)
+  return Math.min(viewportHeight / 2, highest)
+}
+
 /** 同心円ごとに等間隔の方向を配置した固定測定地点 */
 export const MEASUREMENT_LOCATIONS: MeasurementLocation[] = RINGS.flatMap(
   ({ eccentricityDeg, pointCount }, ringIndex) => {

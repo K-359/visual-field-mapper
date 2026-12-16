@@ -33,7 +33,7 @@ export default function Setup({
     <div className="setup">
       <h1>視野マッパー</h1>
       <p className="lead">
-        画面から約20cmの距離で中央の赤い丸を見続けてください。
+        画面から約20cmの距離で中心の赤い丸を見続けてください。
         決められた{MEASUREMENT_LOCATIONS.length}箇所に、だんだん大きくなる黒い輪
         （ランドルト環）が出ます。輪の切れ目の向きが分かったら、その向きの矢印キー
         （↑ ↓ ← →）を押します（各{REPETITIONS_PER_LOCATION}回、全{TOTAL_TRIAL_COUNT}回）。
