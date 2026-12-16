@@ -761,3 +761,157 @@ button.danger:hover {
   background: #f2f2f2;
 }
 
+
+/* ---- 目の動きの確認（試作） ---- */
+
+.gaze-check {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* 確かめている間は、カーソルが目を引かないよう隠す */
+.gaze-check.running {
+  cursor: none;
+}
+
+.gaze-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #111;
+  pointer-events: none;
+}
+
+.gaze-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(30rem, 40vw);
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 1rem 1.2rem;
+}
+
+.gaze-panel h1 {
+  font-size: 1.4rem;
+  margin: 0 0 0.5rem;
+}
+
+.gaze-panel p {
+  margin: 0.4rem 0;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.gaze-panel .button-row {
+  margin: 0.8rem 0;
+}
+
+.gaze-warning {
+  color: #6b4a00;
+  font-weight: bold;
+}
+
+.gaze-error {
+  color: #a01818;
+  font-weight: bold;
+}
+
+.gaze-progress {
+  color: #333;
+}
+
+/* 映像は本人から見て鏡のように左右を反転して出す（点の描画も一緒に反転） */
+.gaze-camera {
+  position: relative;
+  width: 100%;
+  transform: scaleX(-1);
+}
+
+.gaze-camera video,
+.gaze-camera canvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.gaze-camera canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+/* 処理は続けるため、display: none ではなく見えなくするだけにする */
+.gaze-camera.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gaze-plot-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.gaze-plot-row button {
+  font-size: 1rem;
+  padding: 0.4em 0.8em;
+}
+
+.gaze-plot {
+  flex: none;
+  width: 8rem;
+  height: 8rem;
+  border: 2px solid #767676;
+  border-radius: 8px;
+}
+
+.gaze-plot line {
+  stroke: #999;
+  stroke-width: 0.02;
+}
+
+.gaze-plot circle {
+  fill: #1a4fc4;
+}
+
+.gaze-report {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 1.5rem 2rem 3rem;
+  background: #fff;
+}
+
+.gaze-report table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+
+.gaze-report th,
+.gaze-report td {
+  border: 2px solid #999;
+  padding: 0.3em 0.8em;
+  text-align: left;
+}
+
+.gaze-report summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.gaze-report h3 {
+  font-size: 1.15rem;
+  margin: 1.6rem 0 0.4rem;
+}
+
+/* 測定に組み込むときに使う予定のしきい値の行 */
+.gaze-report tr.planned td {
+  font-weight: bold;
+  background: #eef3ff;
+}

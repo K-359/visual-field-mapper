@@ -17,6 +17,8 @@ interface Props {
   onDemo: (eye: Eye) => void
   onCalibrate: () => void
   onHistory: () => void
+  /** 目の動きの確認（試作）を開く */
+  onGazeCheck: () => void
 }
 
 export default function Setup({
@@ -25,6 +27,7 @@ export default function Setup({
   onDemo,
   onCalibrate,
   onHistory,
+  onGazeCheck,
 }: Props) {
   const [eye, setEye] = useState<Eye>('both')
   const calibrated = calibration !== null && isCalibrationCurrent(calibration)
@@ -79,6 +82,7 @@ export default function Setup({
         </button>
         <button onClick={() => onDemo(eye)}>結果のサンプル</button>
         <button onClick={onHistory}>測定履歴</button>
+        <button onClick={onGazeCheck}>目の動きの確認（試作）</button>
       </div>
 
       <p className="note">

@@ -5,6 +5,7 @@ export type Phase =
   | 'result'
   | 'history'
   | 'simulate'
+  | 'gaze-check'
 
 export type Eye = 'right' | 'left' | 'both'
 

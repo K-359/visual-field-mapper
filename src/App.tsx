@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import Setup from './Setup'
 import Test from './Test'
 import Result from './Result'
@@ -19,6 +19,9 @@ import {
   MEASUREMENT_LOCATIONS,
   REPETITIONS_PER_LOCATION,
 } from './measurementPlan'
+
+/** 目の動きの確認は MediaPipe を使い大きいため、開いたときだけ読み込む */
+const GazeCheck = lazy(() => import('./GazeCheck'))
 
 /** 固定地点測定の結果画面を確認するためのサンプルデータ */
 function demoResults(): PointResult[] {
@@ -89,7 +92,17 @@ export default function App() {
             setPhase('calibrate')
           }}
           onHistory={() => setPhase('history')}
+          onGazeCheck={() => setPhase('gaze-check')}
         />
+      )}
+      {phase === 'gaze-check' && (
+        <Suspense fallback={<p>読み込んでいます…</p>}>
+          <GazeCheck
+            pxPerMm={calibrationIsCurrent ? calibration.pxPerMm : DEFAULT_PX_PER_MM}
+            isCalibrated={calibrationIsCurrent}
+            onBack={() => setPhase('setup')}
+          />
+        </Suspense>
       )}
       {phase === 'calibrate' && (
         <Calibration
