@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useLayoutEffect, useState } from 'react'
 import Setup from './Setup'
 import Test from './Test'
 import Result from './Result'
@@ -54,6 +54,12 @@ export default function App() {
   const [pendingEye, setPendingEye] = useState<Eye | null>(null)
   // 画面の大きさを合わせた後の測定で、よそ見を見張るか
   const [pendingMonitorGaze, setPendingMonitorGaze] = useState(true)
+
+  // 画面を切り替えたら、一番上から見せる。そのままだと前の画面のスクロール位置が残り、
+  // 例えば最初の画面の下の「測定履歴」から開くと、履歴の上の「もどる」が見えない
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [phase])
 
   // 体験では、測定したときではなく今の画面の大きさを使う
   const calibrationIsCurrent =
